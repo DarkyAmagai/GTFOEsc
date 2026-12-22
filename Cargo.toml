@@ -1,8 +1,8 @@
 [workspace]
-members = ["crates/nucleo"]
+members = ["crates/logic"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.97"
 license = "GPL-3.0-only"
@@ -11,7 +11,7 @@ publish = false
 
 [package]
 name = "gtfoesc"
-description = "Consulta GTFOBins desde la terminal, con la lógica delicada demostrada con Verus"
+description = "Look up GTFOBins from the terminal, with its critical logic proved with Verus"
 keywords = ["gtfobins", "ctf", "pentesting", "cli", "verus"]
 categories = ["command-line-utilities"]
 version.workspace = true
@@ -27,7 +27,7 @@ anstyle = "1"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 etcetera = "0.11"
-gtfoesc-nucleo = { path = "crates/nucleo" }
+gtfoesc-logic = { path = "crates/logic" }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "gzip", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -41,7 +41,7 @@ assert_cmd = "2"
 [lints]
 workspace = true
 
-# Lo que no está demostrado al menos no puede llamar a lo que suele causar un pánico.
+# Code that is not proved at least cannot call what usually causes a panic.
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

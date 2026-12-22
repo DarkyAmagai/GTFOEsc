@@ -1,2 +1,0 @@
-=== cuerpo
-    recibido <= maximo && trozo <= maximo - recibido

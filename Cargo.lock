@@ -465,7 +465,7 @@ dependencies = [
 
 [[package]]
 name = "gtfoesc"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -473,7 +473,7 @@ dependencies = [
  "assert_cmd",
  "clap",
  "etcetera",
- "gtfoesc-nucleo",
+ "gtfoesc-logic",
  "reqwest",
  "serde",
  "serde_json",
@@ -483,8 +483,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "gtfoesc-nucleo"
-version = "0.1.0"
+name = "gtfoesc-logic"
+version = "0.2.0"
 dependencies = [
  "serde_json",
  "vstd",

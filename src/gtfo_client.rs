@@ -1,18 +1,18 @@
-//! Descarga la API JSON de GTFOBins y la convierte en tipos.
+//! Downloads the GTFOBins JSON API and turns it into types.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use anyhow::{Context as _, bail, ensure};
-use gtfoesc_nucleo::cabe;
+use gtfoesc_logic::fits;
 use reqwest::Url;
 use reqwest::redirect::Policy;
 use serde::Deserialize;
 
 pub const BASE_URL: &str = "https://gtfobins.org";
 
-/// La API pesa unos 200 kB. Con este tope, una respuesta sin fin no se come la memoria.
-const TAMANO_MAXIMO: usize = 16 * 1024 * 1024;
+/// The API is about 200 kB. With this limit, an endless response cannot eat all the memory.
+const MAX_SIZE: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Deserialize)]
 pub struct Dataset {
@@ -38,7 +38,7 @@ pub struct ContextDef {
     pub extra: serde_json::Value,
 }
 
-/// Un ejecutable que solo es alias de otro no trae `functions`.
+/// An executable that is only an alias of another one has no `functions`.
 #[derive(Debug, Deserialize)]
 pub struct Executable {
     #[serde(default)]
@@ -49,11 +49,11 @@ pub struct Executable {
 
 #[derive(Debug, Deserialize)]
 pub struct Entry {
-    /// Puede faltar si cada contexto trae el suyo.
+    /// Can be missing if every context brings its own.
     pub code: Option<String>,
     pub comment: Option<String>,
     pub version: Option<String>,
-    /// En la función `inherit`, el ejecutable cuyas funciones quedan al alcance.
+    /// In the `inherit` function, the executable whose functions become available.
     pub from: Option<String>,
     pub contexts: BTreeMap<String, Option<Context>>,
 }
@@ -62,41 +62,41 @@ pub struct Entry {
 pub struct Context {
     pub code: Option<String>,
     pub comment: Option<String>,
-    /// En `capabilities`, las que hacen falta.
+    /// In `capabilities`, the ones that are needed.
     #[serde(default)]
     pub list: Vec<String>,
-    /// En `suid`, si el ejecutable corre los comandos con la shell del sistema.
+    /// In `suid`, whether the executable runs commands through the system shell.
     pub shell: Option<bool>,
 }
 
 impl Dataset {
-    pub fn leer(json: &[u8]) -> anyhow::Result<Self> {
-        let datos: Self =
-            serde_json::from_slice(json).context("los datos no tienen la forma de GTFOBins")?;
+    pub fn parse(json: &[u8]) -> anyhow::Result<Self> {
+        let dataset: Self =
+            serde_json::from_slice(json).context("the data does not look like GTFOBins")?;
         ensure!(
-            !datos.executables.is_empty(),
-            "los datos no traen ningún ejecutable"
+            !dataset.executables.is_empty(),
+            "the data has no executables"
         );
-        Ok(datos)
+        Ok(dataset)
     }
 }
 
-/// Revisa la dirección que da la persona. Sin TLS, cualquiera en la red podría cambiar los
-/// comandos, así que `http` solo se acepta para esta misma máquina.
-pub fn leer_url(texto: &str) -> anyhow::Result<Url> {
-    let url: Url = texto.parse()?;
+/// Checks the address given by the user. Without TLS, anyone on the network could change the
+/// commands, so `http` is only accepted for this same machine.
+pub fn parse_url(text: &str) -> anyhow::Result<Url> {
+    let url: Url = text.parse()?;
     ensure!(
-        url.scheme() == "https" || (es_local(&url) && url.scheme() == "http"),
-        "no usa https"
+        url.scheme() == "https" || (is_local(&url) && url.scheme() == "http"),
+        "it does not use https"
     );
     ensure!(
         url.username().is_empty() && url.password().is_none(),
-        "no puede llevar usuario ni contraseña"
+        "it cannot include a username or password"
     );
     Ok(url)
 }
 
-fn es_local(url: &Url) -> bool {
+fn is_local(url: &Url) -> bool {
     matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
 }
 
@@ -107,16 +107,16 @@ pub struct Client {
 
 impl Client {
     pub fn new(base_url: &Url) -> anyhow::Result<Self> {
-        let mut opciones = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder()
             .timeout(Duration::from_secs(10))
             .user_agent(concat!("GTFOEsc/", env!("CARGO_PKG_VERSION")));
-        opciones = if es_local(base_url) {
-            // Que lo local se quede aquí: ni un proxy ni una redirección lo sacan sin TLS.
-            opciones.no_proxy().redirect(Policy::none())
+        builder = if is_local(base_url) {
+            // Local stays local: neither a proxy nor a redirect can take it out without TLS.
+            builder.no_proxy().redirect(Policy::none())
         } else {
-            opciones.https_only(true)
+            builder.https_only(true)
         };
-        let client = opciones.build().context("no pude preparar la conexión")?;
+        let client = builder.build().context("could not set up the connection")?;
 
         Ok(Self {
             client,
@@ -124,30 +124,30 @@ impl Client {
         })
     }
 
-    /// El `api.json` tal como llega, todavía sin revisar.
-    pub async fn descargar(&self) -> anyhow::Result<Vec<u8>> {
+    /// The `api.json` exactly as it arrives, not checked yet.
+    pub async fn download(&self) -> anyhow::Result<Vec<u8>> {
         let mut url = self.base_url.clone();
         url.path_segments_mut()
-            .map_err(|()| anyhow::anyhow!("{} no sirve como dirección base", self.base_url))?
+            .map_err(|()| anyhow::anyhow!("{} cannot be used as a base address", self.base_url))?
             .pop_if_empty()
             .push("api.json");
 
-        let mut respuesta = self
+        let mut response = self
             .client
             .get(url.clone())
             .send()
             .await?
             .error_for_status()?;
-        let estado = respuesta.status();
-        ensure!(estado.is_success(), "{url} respondió {estado}");
+        let status = response.status();
+        ensure!(status.is_success(), "{url} answered {status}");
 
-        let mut cuerpo = Vec::new();
-        while let Some(trozo) = respuesta.chunk().await? {
-            if !cabe(cuerpo.len(), trozo.len(), TAMANO_MAXIMO) {
-                bail!("{url} mandó más de {TAMANO_MAXIMO} bytes");
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            if !fits(body.len(), chunk.len(), MAX_SIZE) {
+                bail!("{url} sent more than {MAX_SIZE} bytes");
             }
-            cuerpo.extend_from_slice(&trozo);
+            body.extend_from_slice(&chunk);
         }
-        Ok(cuerpo)
+        Ok(body)
     }
 }

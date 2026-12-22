@@ -1,6 +1,6 @@
 [package]
-name = "gtfoesc-nucleo"
-description = "La lógica de GTFOEsc que está demostrada con Verus"
+name = "gtfoesc-logic"
+description = "The part of GTFOEsc's logic that is proved with Verus"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-# La misma versión que la publicación de Verus con la que se demuestra.
+# The same version as the Verus release used for the proofs.
 vstd = "=0.0.0-2026-12-20-0236"
 
 [dev-dependencies]

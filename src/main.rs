@@ -1,8 +1,8 @@
-mod consulta;
-mod copia;
-mod datos;
+mod cache;
 mod gtfo_client;
-mod salida;
+mod output;
+mod query;
+mod source;
 
 use std::io::{self, BufWriter, ErrorKind, Write as _};
 use std::path::PathBuf;
@@ -11,175 +11,175 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 use reqwest::Url;
 
-use consulta::{Filtro, Indice};
-use datos::Origen;
+use query::{Filter, Index};
+use source::Source;
 
-/// Consulta GTFOBins desde la terminal: qué permite hacer un ejecutable y en qué contexto.
+/// Look up GTFOBins from the terminal: what an executable can do, and in which context.
 ///
-/// Úsalo solo en laboratorios, CTF y sistemas donde tengas permiso.
+/// Use it only in labs, CTFs and on systems you have permission to test.
 ///
-/// Sale con 0 si encontró algo, 1 si no hay resultados y 2 si algo falló.
+/// Exits with 0 if it found something, 1 if there are no results and 2 if something failed.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
     #[command(subcommand)]
-    orden: Orden,
+    command: Command,
     #[command(flatten)]
-    fuente: Fuente,
+    source: SourceArgs,
 }
 
 #[derive(Args)]
-struct Fuente {
-    /// Usa este `api.json` en vez de la copia local o la red
-    #[arg(long, global = true, value_name = "ARCHIVO", conflicts_with_all = ["sin_red", "url"])]
-    datos: Option<PathBuf>,
-    /// Usa solo la copia local, aunque sea vieja
+struct SourceArgs {
+    /// Use this `api.json` instead of the local copy or the network
+    #[arg(long, global = true, value_name = "FILE", conflicts_with_all = ["offline", "url"])]
+    data: Option<PathBuf>,
+    /// Use only the local copy, even if it is old
     #[arg(long, global = true)]
-    sin_red: bool,
-    /// Sitio de donde se descarga, por ejemplo una copia de GTFOBins en tu máquina
-    #[arg(long, global = true, default_value = gtfo_client::BASE_URL, value_parser = gtfo_client::leer_url)]
+    offline: bool,
+    /// Site to download from, for example a copy of GTFOBins on your machine
+    #[arg(long, global = true, default_value = gtfo_client::BASE_URL, value_parser = gtfo_client::parse_url)]
     url: Url,
 }
 
 #[derive(Subcommand)]
-enum Orden {
-    /// Muestra qué se puede hacer con un ejecutable
-    Ver {
-        ejecutable: String,
+enum Command {
+    /// Show what can be done with an executable
+    Show {
+        executable: String,
         #[command(flatten)]
-        filtros: Filtros,
-        /// Tu archivo, en lugar de `/path/to/input-file`. Se pone tal cual, sin comillas
-        #[arg(short, long, value_name = "RUTA")]
-        archivo: Option<String>,
-        /// Responde en JSON
+        filters: FilterArgs,
+        /// Your file, in place of `/path/to/input-file`. Inserted as is, without quoting
+        #[arg(short, long, value_name = "PATH")]
+        input: Option<String>,
+        /// Answer in JSON
         #[arg(long)]
         json: bool,
     },
-    /// Lista los ejecutables, uno por línea
-    Lista {
+    /// List the executables, one per line
+    List {
         #[command(flatten)]
-        filtros: Filtros,
-        /// Responde en JSON
+        filters: FilterArgs,
+        /// Answer in JSON
         #[arg(long)]
         json: bool,
     },
-    /// Explica los contextos y las funciones que se pueden usar como filtro
-    Catalogo,
-    /// Descarga los datos otra vez y reemplaza la copia local
-    Actualizar,
+    /// Explain the contexts and functions that can be used as filters
+    Catalog,
+    /// Download the data again and replace the local copy
+    Update,
 }
 
 #[derive(Args)]
-struct Filtros {
-    /// Solo lo que sirve en este contexto: sudo, suid, capabilities o unprivileged
+struct FilterArgs {
+    /// Only what works in this context: sudo, suid, capabilities or unprivileged
     #[arg(short, long)]
-    contexto: Option<String>,
-    /// Solo esta función, por ejemplo shell o file-read
+    context: Option<String>,
+    /// Only this function, for example shell or file-read
     #[arg(short, long)]
-    funcion: Option<String>,
+    function: Option<String>,
 }
 
-impl Filtros {
-    fn con_archivo(self, archivo: Option<String>) -> Filtro {
-        Filtro {
-            contexto: self.contexto,
-            funcion: self.funcion,
-            archivo,
+impl FilterArgs {
+    fn with_input(self, input: Option<String>) -> Filter {
+        Filter {
+            context: self.context,
+            function: self.function,
+            input,
         }
     }
 }
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    match correr(Cli::parse()).await {
+    match run(Cli::parse()).await {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
-        // Quien leía la salida ya no la quiere, como en `gtfoesc lista | head`.
-        Err(e) if es_tuberia_cerrada(&e) => ExitCode::SUCCESS,
+        // Whoever was reading the output has had enough, as in `gtfoesc list | head`.
+        Err(e) if is_broken_pipe(&e) => ExitCode::SUCCESS,
         Err(e) => {
-            let texto = salida::limpio(&format!("{e:#}"));
-            let _ = writeln!(anstream::stderr(), "error: {texto}");
+            let text = output::clean(&format!("{e:#}"));
+            let _ = writeln!(anstream::stderr(), "error: {text}");
             ExitCode::from(2)
         }
     }
 }
 
-fn es_tuberia_cerrada(e: &anyhow::Error) -> bool {
+fn is_broken_pipe(e: &anyhow::Error) -> bool {
     e.downcast_ref::<io::Error>()
         .is_some_and(|e| e.kind() == ErrorKind::BrokenPipe)
 }
 
-/// `false` si no hubo resultados.
-async fn correr(Cli { orden, fuente }: Cli) -> anyhow::Result<bool> {
-    let origen = match (&fuente.datos, fuente.sin_red) {
-        _ if matches!(orden, Orden::Actualizar) => {
+/// `false` if there were no results.
+async fn run(Cli { command, source }: Cli) -> anyhow::Result<bool> {
+    let origin = match (&source.data, source.offline) {
+        _ if matches!(command, Command::Update) => {
             anyhow::ensure!(
-                fuente.datos.is_none() && !fuente.sin_red,
-                "`actualizar` necesita la red: quita --datos o --sin-red"
+                source.data.is_none() && !source.offline,
+                "`update` needs the network: remove --data or --offline"
             );
-            Origen::Red(&fuente.url)
+            Source::Network(&source.url)
         }
-        (Some(ruta), _) => Origen::Archivo(ruta),
-        (None, true) => Origen::SinRed(&fuente.url),
-        (None, false) => Origen::Normal(&fuente.url),
+        (Some(path), _) => Source::File(path),
+        (None, true) => Source::Offline(&source.url),
+        (None, false) => Source::Auto(&source.url),
     };
-    let datos = datos::obtener(origen).await?;
-    let indice = Indice::nuevo(&datos);
+    let dataset = source::load(origin).await?;
+    let index = Index::new(&dataset);
     let mut w = BufWriter::new(anstream::stdout().lock());
 
-    let hubo = match orden {
-        Orden::Ver {
-            ejecutable,
-            filtros,
-            archivo,
+    let found = match command {
+        Command::Show {
+            executable,
+            filters,
+            input,
             json,
         } => {
-            let filtro = filtros.con_archivo(archivo);
-            indice.revisar(&filtro)?;
-            let Some(ficha) = indice.ficha(&ejecutable, &filtro)? else {
-                let parecidos = indice.parecidos(&ejecutable);
-                salida::avisar(&format!("GTFOBins no tiene `{ejecutable}`"));
-                if !parecidos.is_empty() {
-                    salida::avisar(&format!("se parecen: {}", parecidos.join(", ")));
+            let filter = filters.with_input(input);
+            index.check(&filter)?;
+            let Some(report) = index.report(&executable, &filter)? else {
+                let similar = index.similar(&executable);
+                output::warn(&format!("GTFOBins does not have `{executable}`"));
+                if !similar.is_empty() {
+                    output::warn(&format!("similar names: {}", similar.join(", ")));
                 }
                 return Ok(false);
             };
-            let hubo = !ficha.funciones.is_empty();
+            let found = !report.functions.is_empty();
             if json {
-                salida::json(&mut w, &ficha)?;
-            } else if hubo {
-                salida::ficha(&mut w, &ficha)?;
+                output::json(&mut w, &report)?;
+            } else if found {
+                output::report(&mut w, &report)?;
             } else {
-                salida::avisar(&format!("`{ejecutable}` no tiene nada con ese filtro"));
+                output::warn(&format!("`{executable}` has nothing for that filter"));
             }
-            hubo
+            found
         }
-        Orden::Lista { filtros, json } => {
-            let filtro = filtros.con_archivo(None);
-            indice.revisar(&filtro)?;
-            let nombres = indice.lista(&filtro);
+        Command::List { filters, json } => {
+            let filter = filters.with_input(None);
+            index.check(&filter)?;
+            let names = index.list(&filter);
             if json {
-                salida::json(&mut w, &nombres)?;
+                output::json(&mut w, &names)?;
             } else {
-                salida::lista(&mut w, &nombres)?;
+                output::list(&mut w, &names)?;
             }
-            !nombres.is_empty()
+            !names.is_empty()
         }
-        Orden::Catalogo => {
-            salida::catalogo(&mut w, &datos)?;
+        Command::Catalog => {
+            output::catalog(&mut w, &dataset)?;
             true
         }
-        Orden::Actualizar => {
+        Command::Update => {
             writeln!(
                 w,
-                "Listo: {} ejecutables, {} funciones y {} contextos.",
-                datos.executables.len(),
-                datos.functions.len(),
-                datos.contexts.len()
+                "Updated: {} executables, {} functions and {} contexts.",
+                dataset.executables.len(),
+                dataset.functions.len(),
+                dataset.contexts.len()
             )?;
             true
         }
     };
     w.flush()?;
-    Ok(hubo)
+    Ok(found)
 }

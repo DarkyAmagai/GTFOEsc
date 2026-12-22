@@ -1,0 +1,90 @@
+=== auxiliares
+/// The characters of `s`, in a vector that can be indexed.
+pub fn chars_of(s: &String) -> (r: Vec<char>)
+    ensures
+        r@ == s@,
+{
+    let mut r: Vec<char> = Vec::new();
+    for c in it: s.as_str().chars()
+        invariant
+            it.seq() == s@,
+            r@ == s@.subrange(0, it.index()),
+    {
+        r.push(c);
+        assert(r@ =~= s@.subrange(0, it.index() + 1));
+    }
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    r
+}
+
+/// Whether `marker` occurs in `s` exactly at position `i`.
+pub fn occurs_at(s: &Vec<char>, i: usize, marker: &Vec<char>) -> (b: bool)
+    requires
+        i + marker@.len() <= s@.len(),
+    ensures
+        b == (s@.subrange(i as int, i + marker@.len()) == marker@),
+{
+    let total = s.len();
+    let mut k: usize = 0;
+    while k < marker.len()
+        invariant
+            k <= marker@.len(),
+            total == s@.len(),
+            i + marker@.len() <= s@.len(),
+            forall|j: int| 0 <= j < k ==> s@[i + j] == #[trigger] marker@[j],
+        decreases marker@.len() - k,
+    {
+        if s[i + k] != marker[k] {
+            assert(s@.subrange(i as int, i + marker@.len())[k as int] != marker@[k as int]);
+            return false;
+        }
+        k += 1;
+    }
+    assert(s@.subrange(i as int, i + marker@.len()) =~= marker@);
+    true
+}
+=== cuerpo
+    let s = ia_fill::chars_of(code);
+    let m = ia_fill::chars_of(marker);
+    if m.len() == 0 {
+        return code.clone();
+    }
+    let mut r = String::new();
+    let mut i: usize = 0;
+    assert(s@.subrange(0, s@.len() as int) =~= s@);
+    while i < s.len() && m.len() <= s.len() - i
+        invariant
+            i <= s@.len(),
+            s@ == code@,
+            m@ == marker@,
+            m@.len() > 0,
+            r@ + replaced(s@.subrange(i as int, s@.len() as int), marker@, value@) == replaced(code@, marker@, value@),
+        decreases s@.len() - i,
+    {
+        let ghost rest = s@.subrange(i as int, s@.len() as int);
+        if ia_fill::occurs_at(&s, i, &m) {
+            assert(rest.subrange(0, m@.len() as int) =~= s@.subrange(i as int, i + m@.len()));
+            assert(rest.subrange(m@.len() as int, rest.len() as int) =~= s@.subrange(i + m@.len(), s@.len() as int));
+            r.push_str(value.as_str());
+            i += m.len();
+        } else {
+            assert(rest.subrange(0, m@.len() as int) =~= s@.subrange(i as int, i + m@.len()));
+            assert(rest.subrange(1, rest.len() as int) =~= s@.subrange(i + 1, s@.len() as int));
+            r.push(s[i]);
+            i += 1;
+        }
+        assert(r@ + replaced(s@.subrange(i as int, s@.len() as int), marker@, value@) =~= replaced(code@, marker@, value@));
+    }
+    while i < s.len()
+        invariant
+            i <= s@.len(),
+            s@ == code@,
+            s@.len() - i < marker@.len(),
+            r@ + s@.subrange(i as int, s@.len() as int) == replaced(code@, marker@, value@),
+        decreases s@.len() - i,
+    {
+        r.push(s[i]);
+        assert(r@ + s@.subrange(i + 1, s@.len() as int) =~= replaced(code@, marker@, value@));
+        i += 1;
+    }
+    r

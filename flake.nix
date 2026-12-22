@@ -1,39 +1,39 @@
 {
-  description = "Consulta GTFOBins desde la terminal";
+  description = "Look up GTFOBins from the terminal";
 
   inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz";
 
   outputs =
     { self, nixpkgs }:
     let
-      sistemas = [
+      systems = [
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
       ];
-      paraCada = f: nixpkgs.lib.genAttrs sistemas (s: f nixpkgs.legacyPackages.${s});
+      forEach = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      packages = paraCada (pkgs: {
+      packages = forEach (pkgs: {
         default = pkgs.rustPlatform.buildRustPackage {
           pname = "gtfoesc";
           version = (nixpkgs.lib.importTOML ./Cargo.toml).workspace.package.version;
           src = self;
           cargoLock.lockFile = ./Cargo.lock;
-          # nixpkgs pide usar su AWS-LC en vez de compilar la que trae el crate.
+          # nixpkgs wants its own AWS-LC instead of building the one in the crate.
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.aws-lc ];
-          # Las pruebas abren conexiones locales, y el cliente pide certificados aunque no use TLS.
+          # The tests open local connections, and the client asks for certificates even without TLS.
           nativeCheckInputs = [ pkgs.cacert ];
           meta = {
-            description = "Consulta GTFOBins desde la terminal";
+            description = "Look up GTFOBins from the terminal";
             license = nixpkgs.lib.licenses.gpl3Only;
             mainProgram = "gtfoesc";
           };
         };
       });
 
-      devShells = paraCada (pkgs: {
+      devShells = forEach (pkgs: {
         default = pkgs.mkShell {
           inputsFrom = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
           packages = [

@@ -1,0 +1,14 @@
+=== cuerpo
+    let mut i: usize = 0;
+    while i < table.len()
+        invariant
+            i <= table@.len(),
+            forall|j: int| 0 <= j < i ==> (#[trigger] table@[j]).name@ != name@,
+        decreases table@.len() - i,
+    {
+        if table[i].name == *name {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None

@@ -1,134 +1,134 @@
 # GTFOEsc
 
-Consulta [GTFOBins](https://gtfobins.org) desde la terminal: qué permite hacer un ejecutable de Unix, en qué
-contexto (`sudo`, SUID, capabilities) y con qué comando. Está escrito en Rust, y la lógica que decide qué comando
-te muestra está demostrada con [fidus](https://github.com/DarkyAmagai/fidus) y
-[Verus](https://github.com/verus-lang/verus).
+Look up [GTFOBins](https://gtfobins.org) from the terminal: what a Unix executable can do, in which context (`sudo`,
+SUID, capabilities) and with which command. It is written in Rust, and the logic that decides which command you see
+is proved with [fidus](https://github.com/DarkyAmagai/fidus) and [Verus](https://github.com/verus-lang/verus).
 
-> Úsalo solo en laboratorios, CTF y sistemas donde tengas permiso. GTFOEsc muestra información pública y no
-> ejecuta nada de lo que muestra.
+> Use it only in labs, CTFs and on systems you have permission to test. GTFOEsc shows public information and never
+> runs any of the commands it shows.
 
 ```console
-$ gtfoesc ver rview -c suid -f inherit
-rview es alias de vim
+$ gtfoesc show rview -c suid -f inherit
+rview is an alias of vim
 
 Inherit (inherit)
   This allows to run Python code (`...`).
-  Da acceso a lo de `python`: gtfoesc ver python
+  Gives access to what `python` can do: gtfoesc show python
   [suid]
     vim -c ':py ...'
 …
 
-$ gtfoesc ver base64 -f file-read --archivo /etc/hosts
+$ gtfoesc show base64 -f file-read --input /etc/hosts
 base64
 
 File read (file-read)
   [unprivileged, sudo, suid]
     base64 /etc/hosts | base64 --decode
 
-Más detalles: https://gtfobins.org/gtfobins/base64/
+More details: https://gtfobins.org/gtfobins/base64/
 ```
 
-## Instalación
+## Installation
 
-Con Rust 1.97 o más nuevo y un compilador de C:
+With Rust 1.97 or newer and a C compiler:
 
 ```sh
 cargo install --locked --git https://github.com/DarkyAmagai/GTFOEsc gtfoesc
 ```
 
-En NixOS, o con Nix y flakes:
+On NixOS, or with Nix and flakes:
 
 ```sh
-nix run github:DarkyAmagai/GTFOEsc -- ver vim
+nix run github:DarkyAmagai/GTFOEsc -- show vim
 ```
 
-Se probó en Linux x86_64, también con el flake, y sus pruebas pasan en macOS.
+It has been tested on Linux x86_64, including the flake, and its tests pass on macOS.
 
-## Uso
+## Usage
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `gtfoesc ver vim` | Todo lo que GTFOBins sabe de `vim`. Si es alias de otro, lo sigue. |
-| `gtfoesc ver find -c sudo -f shell` | Solo un contexto y una función. |
-| `gtfoesc ver base64 --archivo RUTA` | Pone tu archivo en lugar de `/path/to/input-file`, tal cual y sin comillas. |
-| `gtfoesc lista -c capabilities` | Los ejecutables que sirven en un contexto, uno por línea. |
-| `gtfoesc catalogo` | Qué significa cada contexto y cada función, con su técnica de MITRE ATT&CK. |
-| `gtfoesc actualizar` | Descarga los datos otra vez. |
+| `gtfoesc show vim` | Everything GTFOBins knows about `vim`. If it is an alias, it is followed. |
+| `gtfoesc show find -c sudo -f shell` | Only one context and one function. |
+| `gtfoesc show base64 --input PATH` | Puts your file in place of `/path/to/input-file`, as is and without quoting. |
+| `gtfoesc list -c capabilities` | The executables that work in a context, one per line. |
+| `gtfoesc catalog` | What each context and function means, with its MITRE ATT&CK technique. |
+| `gtfoesc update` | Downloads the data again. |
 
-`ver` y `lista` aceptan `--json` para usarlos desde otros programas. El comando sale con 0 si encontró algo, 1 si no
-hay resultados y 2 si algo falló.
+`show` and `list` accept `--json` for use from other programs. The exit code is 0 if it found something, 1 if there
+are no results and 2 if something failed.
 
-La primera consulta descarga los datos (unos 200 kB) y guarda una copia en `~/.cache/gtfoesc`, que dura siete días.
-Si después falla la red, usa la copia vieja y te avisa. Con `--sin-red` nunca se conecta, y con `--datos api.json`
-lee un archivo tuyo.
+The first query downloads the data (about 200 kB) and keeps a copy in `~/.cache/gtfoesc` for seven days. If the
+network fails after that, it uses the old copy and warns you. With `--offline` it never connects, and with
+`--data api.json` it reads a file of yours.
 
-## Qué está demostrado
+## What is proved
 
-El núcleo son nueve funciones sin red ni archivos. Cada una tiene un contrato en
-[`contratos/nucleo.rs`](contratos/nucleo.rs), y Verus comprueba que el código lo cumple para cualquier entrada, no
-solo para las que se probaron.
+The core is nine functions with no network or files. Each one has a contract in
+[`contracts/logic.rs`](contracts/logic.rs), and Verus checks that the code meets it for every possible input, not
+just the ones that were tested.
 
-| Función | Qué garantiza |
+| Function | What it guarantees |
 |---|---|
-| `comando_para` | Da el comando propio del contexto si existe, y si no el general. Nunca el de otro contexto. |
-| `filtrar` | Todas las entradas que sirven en un contexto, solo esas, en orden y sin repetir. |
-| `buscar` | El primer ejecutable con ese nombre. `None` solo si no hay ninguno. |
-| `resolver` | Sigue los alias hasta el final. `None` solo si de verdad no hay a dónde llegar, por ejemplo si dan vueltas en círculo. |
-| `rellenar` | Cambia cada marca por tu dato, y nada más. |
-| `es_visible` | Reconoce los códigos de escape y las marcas que invierten el texto. |
-| `limpiar` | Cambia justo esos por `�` y deja igual lo demás. |
-| `cabe` | Dice si un trozo más de la descarga pasa del tope, sin que la suma se desborde. |
-| `vigente` | Una copia vieja, o con fecha del futuro, no se toma como reciente. |
+| `command_for` | Gives the context's own command if it exists, otherwise the general one. Never another context's. |
+| `filter` | Every entry that works in a context, only those, in order and without repeats. |
+| `find` | The first executable with that name. `None` only if there is none. |
+| `resolve` | Follows aliases to the end. `None` only if there really is nowhere to arrive, for example if they go around in circles. |
+| `fill` | Replaces every placeholder with your value, and nothing else. |
+| `is_visible` | Recognises escape codes and the marks that reverse text. |
+| `sanitize` | Replaces exactly those with `�` and leaves the rest alone. |
+| `fits` | Tells whether one more chunk of the download goes over the limit, with no overflow in the sum. |
+| `is_fresh` | An old copy, or one dated in the future, is never taken as recent. |
 
-`limpiar` está ahí porque los datos llegan de internet: un código de escape metido en un comando podría esconder
-parte de lo que vas a copiar.
+`sanitize` is there because the data comes from the internet: an escape code inside a command could hide part of what
+you are about to copy.
 
-Las nueve terminan siempre, no se salen de un arreglo y no desbordan un entero.
+All nine always terminate, never read outside an array and never overflow an integer.
 
-La idea viene de [Rattle](https://github.com/anthropics/rattle), un lenguaje que demuestra los programas hasta el
-ejecutable, y llega aquí por medio de fidus, que lleva parte de ella a Rust: contratos en las partes delicadas,
-terminación obligatoria, ninguna suposición sin demostrar y una compuerta que falla si alguien toca el resultado.
+The idea comes from [Rattle](https://github.com/anthropics/rattle), a language that proves programs all the way down to
+the executable. It gets here through fidus, which brings part of it to Rust: contracts on the critical parts,
+mandatory termination, no unproved assumptions, and a gate that fails if anyone touches the result.
 
-`cargo fidus examinar` mete errores a propósito en el código para ver si los contratos los notan. De 103, rechazó 102.
-El que pasó no cambia lo que hace `rellenar`: con él, el ciclo se detiene en el mismo lugar por otra condición.
+`cargo fidus examinar` puts bugs in the code on purpose to see whether the contracts notice. Out of 103, it rejected
+102. The one that passed does not change what `fill` does: the loop stops at the same place through another condition.
 
-### Qué no está demostrado
+### What is not proved
 
-- **La red, el JSON y lo asíncrono:** `reqwest`, `serde` y `tokio` se usan tal cual. Esta parte tiene pruebas, no
-  demostraciones.
-- **La unión con el núcleo:** pasar los datos a los tipos del núcleo, la copia local y lo que se imprime. Ahí, Clippy
-  prohíbe lo que más suele causar un pánico (`unwrap`, índices directos, aritmética sin revisar) y no hay `unsafe`.
-- **El ejecutable final:** hay que confiar en `rustc`, en fidus, en Verus y su solucionador Z3, y en lo que Verus supone sobre
-  `String` y `Vec`. Rattle sí llega hasta el ejecutable; esto no.
-- **La memoria y la velocidad:** ningún contrato habla de ellas.
-- **Que el contrato pida lo correcto:** Verus no puede saberlo. Por eso conviene leerlo.
-- **Que los datos sean ciertos:** GTFOEsc muestra lo que dice GTFOBins.
+- **The network, JSON and async code:** `reqwest`, `serde` and `tokio` are used as they are. This part has tests, not
+  proofs.
+- **The glue around the core:** converting the data to the core's types, the local copy and what gets printed. There,
+  Clippy forbids what most often causes a panic (`unwrap`, direct indexing, unchecked arithmetic) and there is no
+  `unsafe`.
+- **The final executable:** you have to trust `rustc`, fidus, Verus and its solver Z3, and what Verus assumes about
+  `String` and `Vec`. Rattle does reach the executable; this does not.
+- **Memory and speed:** no contract mentions them.
+- **That the contract asks for the right thing:** Verus cannot know that, so it is worth reading.
+- **That the data is true:** GTFOEsc shows what GTFOBins says.
 
-Las demostraciones y buena parte del código se escribieron con ayuda de una IA. Esa es la razón de tenerlas: no hace
-falta creerle, porque Verus las revisa.
+The proofs and much of the code were written with the help of an AI. That is the reason to have them: you do not have
+to take its word for it, because Verus checks them.
 
-## Desarrollo
-
-```sh
-cargo test --workspace     # no usa internet, ni necesita fidus
-cargo fidus comprobar      # demuestra el núcleo otra vez, desde cero
-```
-
-`crates/nucleo/src/nucleo.rs` es generado y no se edita a mano. Sale del contrato y de los cuerpos en
-`contratos/nucleo.aceptadas/`. Para cambiarlo hacen falta [fidus](https://github.com/DarkyAmagai/fidus) 0.1.0 y Verus
-0.2026.12.20.7c69201; para instalar y usar GTFOEsc, no.
-
-Las pruebas usan un recorte de los datos de GTFOBins. Para comparar el núcleo con los datos completos:
+## Development
 
 ```sh
-GTFOBINS_API=/ruta/api.json cargo test -p gtfoesc-nucleo --test contra_std
+cargo test --workspace     # does not go online, and does not need fidus
+cargo fidus comprobar      # proves the core again, from scratch
 ```
 
-## Licencia y crédito
+`crates/logic/src/logic.rs` is generated and never edited by hand. It comes from the contract and the bodies in
+`contracts/logic.aceptadas/`. Changing it takes [fidus](https://github.com/DarkyAmagai/fidus) 0.1.0 and Verus
+0.2026.12.20.7c69201; installing and using GTFOEsc does not.
 
-Los datos son de [GTFOBins](https://github.com/GTFOBins/GTFOBins.github.io) y de quienes colaboran ahí. GTFOEsc es un
-proyecto aparte, sin relación oficial con ellos.
+The tests use an excerpt of the GTFOBins data. To compare the core on the full data:
 
-GTFOEsc usa la [GPL 3](LICENSE) (`GPL-3.0-only`), la misma licencia que GTFOBins, porque el repositorio incluye un
-recorte de sus datos en [`tests/datos`](tests/datos/LEEME.md).
+```sh
+GTFOBINS_API=/path/to/api.json cargo test -p gtfoesc-logic --test against_std
+```
+
+## Licence and credit
+
+The data belongs to [GTFOBins](https://github.com/GTFOBins/GTFOBins.github.io) and its contributors. GTFOEsc is a
+separate project, not affiliated with them.
+
+GTFOEsc is licensed under the [GPL 3](LICENSE) (`GPL-3.0-only`), the same licence as GTFOBins, because the repository
+includes an excerpt of its data in [`tests/data`](tests/data/README.md).

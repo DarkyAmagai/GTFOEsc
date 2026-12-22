@@ -1,22 +1,22 @@
 === cuerpo
-    let s = ia_rellenar::letras(texto);
+    let s = ia_fill::chars_of(text);
     let mut r = String::new();
     let mut i: usize = 0;
     while i < s.len()
         invariant
             i <= s@.len(),
-            s@ == texto@,
+            s@ == text@,
             r@.len() == i,
             forall|j: int| 0 <= j < i ==> visible(#[trigger] r@[j]),
             forall|j: int|
-                0 <= j < i ==> #[trigger] r@[j] == (if visible(texto@[j]) {
-                    texto@[j]
+                0 <= j < i ==> #[trigger] r@[j] == (if visible(text@[j]) {
+                    text@[j]
                 } else {
                     '\u{fffd}'
                 }),
         decreases s@.len() - i,
     {
-        let c = if es_visible(s[i]) {
+        let c = if is_visible(s[i]) {
             s[i]
         } else {
             '\u{fffd}'

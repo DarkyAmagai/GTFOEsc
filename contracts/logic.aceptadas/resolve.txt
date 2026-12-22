@@ -1,0 +1,148 @@
+=== auxiliares
+/// Two firsts with the same name are the same one.
+pub proof fn unique(t: Seq<Executable>, name: Seq<char>, a: int, b: int)
+    requires
+        is_first(t, name, a),
+        is_first(t, name, b),
+    ensures
+        a == b,
+{
+}
+
+/// One more step at the end of the path.
+pub proof fn extend(t: Seq<Executable>, i: int, k: int, m: int, n: nat)
+    requires
+        reaches_in(t, i, k, n),
+        follows(t, k, m),
+    ensures
+        reaches_in(t, i, m, n + 1),
+    decreases n,
+{
+    if n == 0 {
+        assert(reaches_in(t, m, m, 0));
+        assert(follows(t, i, m) && reaches_in(t, m, m, 0));
+    } else {
+        let p = choose|p: int| #[trigger] follows(t, i, p) && reaches_in(t, p, k, (n - 1) as nat);
+        extend(t, p, k, m, (n - 1) as nat);
+        assert(follows(t, i, p) && reaches_in(t, p, m, n));
+    }
+}
+
+/// `s` is a dead end: everything in it is an alias, and none leads outside.
+pub open spec fn closed(t: Seq<Executable>, s: Set<int>) -> bool {
+    &&& forall|x: int| #[trigger] s.contains(x) ==> 0 <= x < t.len() && t[x].alias is Some
+    &&& forall|x: int, y: int| s.contains(x) && #[trigger] follows(t, x, y) ==> s.contains(y)
+}
+
+pub proof fn stays_inside(t: Seq<Executable>, s: Set<int>, i: int, j: int, n: nat)
+    requires
+        closed(t, s),
+        s.contains(i),
+        reaches_in(t, i, j, n),
+    ensures
+        s.contains(j),
+    decreases n,
+{
+    if n > 0 {
+        let p = choose|p: int| #[trigger] follows(t, i, p) && reaches_in(t, p, j, (n - 1) as nat);
+        stays_inside(t, s, p, j, (n - 1) as nat);
+    }
+}
+
+pub proof fn no_target(t: Seq<Executable>, s: Set<int>, i: int)
+    requires
+        closed(t, s),
+        s.contains(i),
+    ensures
+        forall|j: int| !target(t, i, j),
+{
+    assert forall|j: int| !target(t, i, j) by {
+        if target(t, i, j) {
+            let n = choose|n: nat| reaches_in(t, i, j, n);
+            stays_inside(t, s, i, j, n);
+        }
+    }
+}
+=== cuerpo
+    if start >= table.len() {
+        proof {
+            assert forall|j: int, n: nat| !reaches_in(table@, start as int, j, n) by {}
+        }
+        return None;
+    }
+    let mut seen: Vec<bool> = Vec::new();
+    let mut k: usize = 0;
+    while k < table.len()
+        invariant
+            k <= table@.len(),
+            seen@.len() == k,
+            forall|x: int| 0 <= x < k ==> !seen@[x],
+        decreases table@.len() - k,
+    {
+        seen.push(false);
+        k += 1;
+    }
+    let mut current = start;
+    let ghost mut steps: nat = 0;
+    let ghost mut s: Set<int> = Set::empty();
+    proof {
+        assert(reaches_in(table@, start as int, start as int, 0));
+    }
+    loop
+        invariant
+            start < table@.len(),
+            current < table@.len(),
+            seen@.len() == table@.len(),
+            reaches_in(table@, start as int, current as int, steps),
+            s.contains(start as int) || current == start,
+            forall|x: int| #[trigger] s.contains(x) <==> 0 <= x < table@.len() && seen@[x],
+            forall|x: int| #[trigger] s.contains(x) ==> table@[x].alias is Some,
+            forall|x: int, y: int| s.contains(x) && #[trigger] follows(table@, x, y) ==> s.contains(y) || y == current,
+            s.len() <= table@.len(),
+        decreases table@.len() - s.len(),
+    {
+        if seen[current] {
+            proof {
+                ia_resolve::no_target(table@, s, start as int);
+            }
+            return None;
+        }
+        match &table[current].alias {
+            None => {
+                assert(target(table@, start as int, current as int));
+                return Some(current);
+            },
+            Some(name) => {
+                seen.set(current, true);
+                let ghost previous = s;
+                proof {
+                    s = s.insert(current as int);
+                    let all = vstd::set_lib::set_int_range(0, table@.len() as int);
+                    vstd::set_lib::lemma_int_range(0, table@.len() as int);
+                    vstd::set_lib::lemma_len_subset(s, all);
+                }
+                match find(table, name) {
+                    None => {
+                        proof {
+                            assert forall|y: int| !follows(table@, current as int, y) by {}
+                            ia_resolve::no_target(table@, s, start as int);
+                        }
+                        return None;
+                    },
+                    Some(next) => {
+                        proof {
+                            assert(follows(table@, current as int, next as int));
+                            ia_resolve::extend(table@, start as int, current as int, next as int, steps);
+                            steps = steps + 1;
+                            assert forall|x: int, y: int| s.contains(x) && #[trigger] follows(table@, x, y) implies s.contains(y) || y == next by {
+                                if x == current {
+                                    ia_resolve::unique(table@, name@, y, next as int);
+                                }
+                            }
+                        }
+                        current = next;
+                    },
+                }
+            },
+        }
+    }
