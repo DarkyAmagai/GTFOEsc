@@ -43,7 +43,7 @@ En NixOS, o con Nix y flakes:
 nix run github:DarkyAmagai/GTFOEsc -- ver vim
 ```
 
-Se probó en Linux x86_64, también con el flake. En macOS todavía no.
+Se probó en Linux x86_64, también con el flake, y sus pruebas pasan en macOS.
 
 ## Uso
 
