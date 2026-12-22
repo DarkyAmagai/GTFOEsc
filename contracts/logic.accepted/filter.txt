@@ -1,4 +1,4 @@
-=== auxiliares
+=== helpers
 /// Whether the entry `e` works in the context `ctx`.
 pub fn entry_works_in(e: &Entry, ctx: &String) -> (r: bool)
     ensures
@@ -18,7 +18,7 @@ pub fn entry_works_in(e: &Entry, ctx: &String) -> (r: bool)
     }
     false
 }
-=== cuerpo
+=== body
     let mut r: Vec<usize> = Vec::new();
     let mut i: usize = 0;
     while i < entries.len()
@@ -29,7 +29,7 @@ pub fn entry_works_in(e: &Entry, ctx: &String) -> (r: bool)
             forall|j: int| 0 <= j < i && works_in(#[trigger] entries@[j], ctx@) ==> r@.contains(j as usize),
         decreases entries@.len() - i,
     {
-        if ia_filter::entry_works_in(&entries[i], ctx) {
+        if ai_filter::entry_works_in(&entries[i], ctx) {
             let ghost before = r@;
             r.push(i);
             proof {

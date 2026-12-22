@@ -1,4 +1,4 @@
-=== auxiliares
+=== helpers
 /// Two firsts with the same name are the same one.
 pub proof fn unique(t: Seq<Executable>, name: Seq<char>, a: int, b: int)
     requires
@@ -63,7 +63,7 @@ pub proof fn no_target(t: Seq<Executable>, s: Set<int>, i: int)
         }
     }
 }
-=== cuerpo
+=== body
     if start >= table.len() {
         proof {
             assert forall|j: int, n: nat| !reaches_in(table@, start as int, j, n) by {}
@@ -103,7 +103,7 @@ pub proof fn no_target(t: Seq<Executable>, s: Set<int>, i: int)
     {
         if seen[current] {
             proof {
-                ia_resolve::no_target(table@, s, start as int);
+                ai_resolve::no_target(table@, s, start as int);
             }
             return None;
         }
@@ -125,18 +125,18 @@ pub proof fn no_target(t: Seq<Executable>, s: Set<int>, i: int)
                     None => {
                         proof {
                             assert forall|y: int| !follows(table@, current as int, y) by {}
-                            ia_resolve::no_target(table@, s, start as int);
+                            ai_resolve::no_target(table@, s, start as int);
                         }
                         return None;
                     },
                     Some(next) => {
                         proof {
                             assert(follows(table@, current as int, next as int));
-                            ia_resolve::extend(table@, start as int, current as int, next as int, steps);
+                            ai_resolve::extend(table@, start as int, current as int, next as int, steps);
                             steps = steps + 1;
                             assert forall|x: int, y: int| s.contains(x) && #[trigger] follows(table@, x, y) implies s.contains(y) || y == next by {
                                 if x == current {
-                                    ia_resolve::unique(table@, name@, y, next as int);
+                                    ai_resolve::unique(table@, name@, y, next as int);
                                 }
                             }
                         }

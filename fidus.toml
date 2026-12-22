@@ -1,5 +1,5 @@
 verus = "0.2026.12.20.7c69201"
 
-[[contrato]]
-ruta = "contracts/logic.rs"
-salida = "crates/logic/src/logic.rs"
+[[contract]]
+path = "contracts/logic.rs"
+output = "crates/logic/src/logic.rs"

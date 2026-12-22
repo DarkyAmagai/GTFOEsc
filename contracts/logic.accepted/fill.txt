@@ -1,4 +1,4 @@
-=== auxiliares
+=== helpers
 /// The characters of `s`, in a vector that can be indexed.
 pub fn chars_of(s: &String) -> (r: Vec<char>)
     ensures
@@ -43,9 +43,9 @@ pub fn occurs_at(s: &Vec<char>, i: usize, marker: &Vec<char>) -> (b: bool)
     assert(s@.subrange(i as int, i + marker@.len()) =~= marker@);
     true
 }
-=== cuerpo
-    let s = ia_fill::chars_of(code);
-    let m = ia_fill::chars_of(marker);
+=== body
+    let s = ai_fill::chars_of(code);
+    let m = ai_fill::chars_of(marker);
     if m.len() == 0 {
         return code.clone();
     }
@@ -62,7 +62,7 @@ pub fn occurs_at(s: &Vec<char>, i: usize, marker: &Vec<char>) -> (b: bool)
         decreases s@.len() - i,
     {
         let ghost rest = s@.subrange(i as int, s@.len() as int);
-        if ia_fill::occurs_at(&s, i, &m) {
+        if ai_fill::occurs_at(&s, i, &m) {
             assert(rest.subrange(0, m@.len() as int) =~= s@.subrange(i as int, i + m@.len()));
             assert(rest.subrange(m@.len() as int, rest.len() as int) =~= s@.subrange(i + m@.len(), s@.len() as int));
             r.push_str(value.as_str());

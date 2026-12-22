@@ -89,7 +89,7 @@ The idea comes from [Rattle](https://github.com/anthropics/rattle), a language t
 the executable. It gets here through fidus, which brings part of it to Rust: contracts on the critical parts,
 mandatory termination, no unproved assumptions, and a gate that fails if anyone touches the result.
 
-`cargo fidus examinar` puts bugs in the code on purpose to see whether the contracts notice. Out of 103, it rejected
+`cargo fidus examine` puts bugs in the code on purpose to see whether the contracts notice. Out of 103, it rejected
 102. The one that passed does not change what `fill` does: the loop stops at the same place through another condition.
 
 ### What is not proved
@@ -112,12 +112,12 @@ to take its word for it, because Verus checks them.
 
 ```sh
 cargo test --workspace     # does not go online, and does not need fidus
-cargo fidus comprobar      # proves the core again, from scratch
+cargo fidus gate           # proves the core again, from scratch
 ```
 
 `crates/logic/src/logic.rs` is generated and never edited by hand. It comes from the contract and the bodies in
-`contracts/logic.aceptadas/`. Changing it takes [fidus](https://github.com/DarkyAmagai/fidus) 0.1.0 and Verus
-0.2026.12.20.7c69201; installing and using GTFOEsc does not.
+`contracts/logic.accepted/`. Changing it takes [fidus](https://github.com/DarkyAmagai/fidus#install) 0.2.0, whose installer
+brings the right Verus; installing and using GTFOEsc does not.
 
 The tests use an excerpt of the GTFOBins data. To compare the core on the full data:
 

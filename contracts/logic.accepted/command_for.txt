@@ -1,4 +1,4 @@
-=== cuerpo
+=== body
     let mut i: usize = 0;
     while i < e.contexts.len()
         invariant

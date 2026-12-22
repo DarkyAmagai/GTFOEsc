@@ -1,5 +1,5 @@
-=== cuerpo
-    let s = ia_fill::chars_of(text);
+=== body
+    let s = ai_fill::chars_of(text);
     let mut r = String::new();
     let mut i: usize = 0;
     while i < s.len()

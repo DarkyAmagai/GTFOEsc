@@ -1,6 +1,6 @@
 // The contract of GTFOEsc's core logic: what each function must guarantee.
-// This is the file to read to know what is proved. The `//@cuerpo` holes are filled with what is in
-// `logic.aceptadas/`, and the result is `crates/logic/src/logic.rs`.
+// This is the file to read to know what is proved. The `//@body` holes are filled with what is in
+// `logic.accepted/`, and the result is `crates/logic/src/logic.rs`.
 //
 // The data arrives already parsed (serde read the JSON). There is no network, async or serde here.
 use vstd::prelude::*;
@@ -101,7 +101,7 @@ pub open spec fn visible(c: char) -> bool {
         || n == 0x200f || (0x202a <= n && n <= 0x202e) || (0x2066 <= n && n <= 0x2069))
 }
 
-//@pieza command_for
+//@piece command_for
 /// The command to use in `ctx`: that context's own if it exists, otherwise the general one.
 /// `None` only if the entry does not work in that context or has no command for it.
 pub fn command_for<'a>(e: &'a Entry, ctx: &String) -> (r: Option<&'a String>)
@@ -111,10 +111,10 @@ pub fn command_for<'a>(e: &'a Entry, ctx: &String) -> (r: Option<&'a String>)
         r is Some ==> exists|i: int| #[trigger]
             first_context(*e, ctx@, i) && command_at(*e, i) == Some(*r->0),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza filter
+//@piece filter
 /// The positions of the entries that work in `ctx`: all of them, only them, in order, no repeats.
 pub fn filter(entries: &Vec<Entry>, ctx: &String) -> (r: Vec<usize>)
     ensures
@@ -128,20 +128,20 @@ pub fn filter(entries: &Vec<Entry>, ctx: &String) -> (r: Vec<usize>)
                 i as usize,
             ),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza find
+//@piece find
 /// The position of the first executable named `name`, or `None` if there is none.
 pub fn find(table: &Vec<Executable>, name: &String) -> (r: Option<usize>)
     ensures
         r is Some ==> is_first(table@, name@, r->0 as int),
         r is None ==> forall|i: int| 0 <= i < table@.len() ==> (#[trigger] table@[i]).name@ != name@,
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza resolve
+//@piece resolve
 /// Follows aliases from `start` to the executable that holds the techniques.
 /// It always terminates, even if the aliases go around in circles.
 /// `None` only if there really is no target: an alias points nowhere, there is a cycle, or `start`
@@ -151,28 +151,28 @@ pub fn resolve(table: &Vec<Executable>, start: usize) -> (r: Option<usize>)
         r is Some ==> target(table@, start as int, r->0 as int),
         r is None ==> forall|j: int| !target(table@, start as int, j),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza fill
+//@piece fill
 /// Puts a real value in the command, for example your file instead of `/path/to/input-file`.
 pub fn fill(code: &String, marker: &String, value: &String) -> (r: String)
     ensures
         r@ == replaced(code@, marker@, value@),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza is_visible
+//@piece is_visible
 /// `visible`, as code that can run.
 pub fn is_visible(c: char) -> (r: bool)
     ensures
         r == visible(c),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza sanitize
+//@piece sanitize
 /// `text` with every character that is not `visible` replaced by `\u{fffd}`, and nothing else.
 pub fn sanitize(text: &String) -> (r: String)
     ensures
@@ -185,28 +185,28 @@ pub fn sanitize(text: &String) -> (r: String)
                 '\u{fffd}'
             }),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza fits
+//@piece fits
 /// Whether `chunk` more bytes fit after `received` without going over `max`.
 /// The sum is the mathematical one: it cannot overflow.
 pub fn fits(received: usize, chunk: usize, max: usize) -> (r: bool)
     ensures
         r == (received + chunk <= max),
 {
-    //@cuerpo
+    //@body
 }
 
-//@pieza is_fresh
+//@piece is_fresh
 /// Whether a copy saved at `saved` is still good at `now`, in seconds.
 /// A copy dated in the future is not: the clock changed, so its age is unknown.
 pub fn is_fresh(saved: u64, now: u64, max: u64) -> (r: bool)
     ensures
         r == (saved <= now && now - saved <= max),
 {
-    //@cuerpo
+    //@body
 }
 
-//@fin
+//@end
 } // verus!
