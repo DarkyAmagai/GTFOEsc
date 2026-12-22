@@ -1,0 +1,148 @@
+=== auxiliares
+/// Dos primeros con el mismo nombre son el mismo.
+pub proof fn unico(t: Seq<Ejecutable>, nombre: Seq<char>, a: int, b: int)
+    requires
+        es_primero(t, nombre, a),
+        es_primero(t, nombre, b),
+    ensures
+        a == b,
+{
+}
+
+/// Un paso más al final del camino.
+pub proof fn alargar(t: Seq<Ejecutable>, i: int, k: int, m: int, n: nat)
+    requires
+        llega_en(t, i, k, n),
+        sigue(t, k, m),
+    ensures
+        llega_en(t, i, m, n + 1),
+    decreases n,
+{
+    if n == 0 {
+        assert(llega_en(t, m, m, 0));
+        assert(sigue(t, i, m) && llega_en(t, m, m, 0));
+    } else {
+        let p = choose|p: int| #[trigger] sigue(t, i, p) && llega_en(t, p, k, (n - 1) as nat);
+        alargar(t, p, k, m, (n - 1) as nat);
+        assert(sigue(t, i, p) && llega_en(t, p, m, n));
+    }
+}
+
+/// `s` es una trampa sin salida: todos son alias y ninguno lleva afuera.
+pub open spec fn cerrado(t: Seq<Ejecutable>, s: Set<int>) -> bool {
+    &&& forall|x: int| #[trigger] s.contains(x) ==> 0 <= x < t.len() && t[x].alias is Some
+    &&& forall|x: int, y: int| s.contains(x) && #[trigger] sigue(t, x, y) ==> s.contains(y)
+}
+
+pub proof fn no_sale(t: Seq<Ejecutable>, s: Set<int>, i: int, j: int, n: nat)
+    requires
+        cerrado(t, s),
+        s.contains(i),
+        llega_en(t, i, j, n),
+    ensures
+        s.contains(j),
+    decreases n,
+{
+    if n > 0 {
+        let p = choose|p: int| #[trigger] sigue(t, i, p) && llega_en(t, p, j, (n - 1) as nat);
+        no_sale(t, s, p, j, (n - 1) as nat);
+    }
+}
+
+pub proof fn sin_destino(t: Seq<Ejecutable>, s: Set<int>, i: int)
+    requires
+        cerrado(t, s),
+        s.contains(i),
+    ensures
+        forall|j: int| !destino(t, i, j),
+{
+    assert forall|j: int| !destino(t, i, j) by {
+        if destino(t, i, j) {
+            let n = choose|n: nat| llega_en(t, i, j, n);
+            no_sale(t, s, i, j, n);
+        }
+    }
+}
+=== cuerpo
+    if inicio >= tabla.len() {
+        proof {
+            assert forall|j: int, n: nat| !llega_en(tabla@, inicio as int, j, n) by {}
+        }
+        return None;
+    }
+    let mut visto: Vec<bool> = Vec::new();
+    let mut k: usize = 0;
+    while k < tabla.len()
+        invariant
+            k <= tabla@.len(),
+            visto@.len() == k,
+            forall|x: int| 0 <= x < k ==> !visto@[x],
+        decreases tabla@.len() - k,
+    {
+        visto.push(false);
+        k += 1;
+    }
+    let mut actual = inicio;
+    let ghost mut pasos: nat = 0;
+    let ghost mut s: Set<int> = Set::empty();
+    proof {
+        assert(llega_en(tabla@, inicio as int, inicio as int, 0));
+    }
+    loop
+        invariant
+            inicio < tabla@.len(),
+            actual < tabla@.len(),
+            visto@.len() == tabla@.len(),
+            llega_en(tabla@, inicio as int, actual as int, pasos),
+            s.contains(inicio as int) || actual == inicio,
+            forall|x: int| #[trigger] s.contains(x) <==> 0 <= x < tabla@.len() && visto@[x],
+            forall|x: int| #[trigger] s.contains(x) ==> tabla@[x].alias is Some,
+            forall|x: int, y: int| s.contains(x) && #[trigger] sigue(tabla@, x, y) ==> s.contains(y) || y == actual,
+            s.len() <= tabla@.len(),
+        decreases tabla@.len() - s.len(),
+    {
+        if visto[actual] {
+            proof {
+                ia_resolver::sin_destino(tabla@, s, inicio as int);
+            }
+            return None;
+        }
+        match &tabla[actual].alias {
+            None => {
+                assert(destino(tabla@, inicio as int, actual as int));
+                return Some(actual);
+            },
+            Some(nombre) => {
+                visto.set(actual, true);
+                let ghost previo = s;
+                proof {
+                    s = s.insert(actual as int);
+                    let todos = vstd::set_lib::set_int_range(0, tabla@.len() as int);
+                    vstd::set_lib::lemma_int_range(0, tabla@.len() as int);
+                    vstd::set_lib::lemma_len_subset(s, todos);
+                }
+                match buscar(tabla, nombre) {
+                    None => {
+                        proof {
+                            assert forall|y: int| !sigue(tabla@, actual as int, y) by {}
+                            ia_resolver::sin_destino(tabla@, s, inicio as int);
+                        }
+                        return None;
+                    },
+                    Some(siguiente) => {
+                        proof {
+                            assert(sigue(tabla@, actual as int, siguiente as int));
+                            ia_resolver::alargar(tabla@, inicio as int, actual as int, siguiente as int, pasos);
+                            pasos = pasos + 1;
+                            assert forall|x: int, y: int| s.contains(x) && #[trigger] sigue(tabla@, x, y) implies s.contains(y) || y == siguiente by {
+                                if x == actual {
+                                    ia_resolver::unico(tabla@, nombre@, y, siguiente as int);
+                                }
+                            }
+                        }
+                        actual = siguiente;
+                    },
+                }
+            },
+        }
+    }

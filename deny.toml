@@ -1,0 +1,18 @@
+# Todo lo que se enlaza con GTFOEsc tiene que ser compatible con la GPL 3.
+[licenses]
+allow = [
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "GPL-3.0-only",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+]
+
+# Los sistemas donde se usa. En otros entran dependencias que aquí no se enlazan.
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+]

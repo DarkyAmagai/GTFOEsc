@@ -1,0 +1,5 @@
+verus = "0.2026.12.20.7c69201"
+
+[[contrato]]
+ruta = "contratos/nucleo.rs"
+salida = "crates/nucleo/src/nucleo.rs"

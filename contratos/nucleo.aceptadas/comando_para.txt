@@ -1,0 +1,18 @@
+=== cuerpo
+    let mut i: usize = 0;
+    while i < e.contextos.len()
+        invariant
+            i <= e.contextos@.len(),
+            forall|j: int| 0 <= j < i ==> (#[trigger] e.contextos@[j]).nombre@ != ctx@,
+        decreases e.contextos@.len() - i,
+    {
+        if e.contextos[i].nombre == *ctx {
+            assert(primer_contexto(*e, ctx@, i as int));
+            return match &e.contextos[i].codigo {
+                Some(c) => Some(c),
+                None => e.codigo.as_ref(),
+            };
+        }
+        i += 1;
+    }
+    None

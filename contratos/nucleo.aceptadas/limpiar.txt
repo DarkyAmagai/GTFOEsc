@@ -1,0 +1,28 @@
+=== cuerpo
+    let s = ia_rellenar::letras(texto);
+    let mut r = String::new();
+    let mut i: usize = 0;
+    while i < s.len()
+        invariant
+            i <= s@.len(),
+            s@ == texto@,
+            r@.len() == i,
+            forall|j: int| 0 <= j < i ==> visible(#[trigger] r@[j]),
+            forall|j: int|
+                0 <= j < i ==> #[trigger] r@[j] == (if visible(texto@[j]) {
+                    texto@[j]
+                } else {
+                    '\u{fffd}'
+                }),
+        decreases s@.len() - i,
+    {
+        let c = if es_visible(s[i]) {
+            s[i]
+        } else {
+            '\u{fffd}'
+        };
+        assert(visible('\u{fffd}'));
+        r.push(c);
+        i += 1;
+    }
+    r

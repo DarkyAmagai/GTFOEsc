@@ -1,0 +1,2 @@
+=== cuerpo
+    guardada <= ahora && ahora - guardada <= maximo

@@ -1,0 +1,16 @@
+[package]
+name = "gtfoesc-nucleo"
+description = "La lógica de GTFOEsc que está demostrada con Verus"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+# La misma versión que la publicación de Verus con la que se demuestra.
+vstd = "=0.0.0-2026-12-20-0236"
+
+[dev-dependencies]
+serde_json = "1"

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+  public: # cuando el repositorio pasa a ser público
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    # En un repositorio privado cada minuto se cobra.
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      matrix:
+        sistema: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    env:
+      # La más vieja que se acepta. Fija, para que un Clippy nuevo no rompa nada sin cambios.
+      RUST: 1.97.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: rustup toolchain install "$RUST" --profile minimal -c clippy,rustfmt && rustup default "$RUST"
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - name: Licencias compatibles y dependencias sin fallas conocidas
+        if: runner.os == 'Linux'
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories licenses
+
+  demostracion:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERUS_VERSION: 0.2026.12.20.7c69201
+      VERUS_SHA256: eadaef1792343e7bb8c220d63411d228d898085f5a66bca79e15754cf443b365
+      FIDUS: f984f6e4fe7d87bea94c497810be77c6f5cd4ca4 # 0.1.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instala Verus y fidus
+        run: |
+          zip="$RUNNER_TEMP/verus.zip"
+          curl -fsSL -o "$zip" "https://github.com/verus-lang/verus/releases/download/release/$VERUS_VERSION/verus-$VERUS_VERSION-x86-linux.zip"
+          echo "$VERUS_SHA256  $zip" | sha256sum --check
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/verus-x86-linux" >> "$GITHUB_PATH"
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 install --locked --git https://github.com/DarkyAmagai/fidus --rev "$FIDUS" cargo-fidus
+      # Demuestra todo desde cero y falla si lo que se compila no es lo demostrado.
+      - run: cargo fidus comprobar
